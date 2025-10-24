@@ -81,7 +81,13 @@ public class ClusterAllocationExplainRequest extends MasterNodeRequest<ClusterAl
      * be explained.
      */
     // Package private for testing.
-    ClusterAllocationExplainRequest(TimeValue masterNodeTimeout, String index, int shard, boolean primary, @Nullable String currentNode) {
+    public ClusterAllocationExplainRequest(
+        TimeValue masterNodeTimeout,
+        String index,
+        int shard,
+        boolean primary,
+        @Nullable String currentNode
+    ) {
         super(masterNodeTimeout);
         this.index = index;
         this.shard = shard;

@@ -9,7 +9,7 @@
 
 package org.elasticsearch.cluster.routing.allocation;
 
-import org.elasticsearch.cluster.routing.UnassignedInfo.AllocationStatus;
+import org.elasticsearch.cluster.routing.UnassignedInfo.FailedAllocationStatus;
 import org.elasticsearch.cluster.routing.allocation.decider.Decision;
 import org.elasticsearch.common.io.stream.StreamInput;
 import org.elasticsearch.common.io.stream.StreamOutput;
@@ -60,7 +60,14 @@ public enum AllocationDecision implements Writeable {
     /**
      * No attempt was made to allocate the shard
      */
-    NO_ATTEMPT((byte) 7);
+    NO_ATTEMPT((byte) 7),
+
+    /**
+     * It is _not_ preferred to allocate a shard to this node, preference should be given to a YES node.
+     * This can happen when the shard allocation to a node is allowed, but the node resource usage is
+     * already high. Preference can be overridden if a shard's current allocation is no longer allowed.
+     */
+    NOT_PREFERRED((byte) 8);
 
     private final byte id;
 
@@ -84,18 +91,19 @@ public enum AllocationDecision implements Writeable {
             case 5 -> ALLOCATION_DELAYED;
             case 6 -> NO_VALID_SHARD_COPY;
             case 7 -> NO_ATTEMPT;
+            case 8 -> NOT_PREFERRED;
             default -> throw new IllegalArgumentException("Unknown value [" + id + "]");
         };
     }
 
     /**
-     * Gets an {@link AllocationDecision} from a {@link AllocationStatus}.
+     * Gets an {@link AllocationDecision} from a {@link FailedAllocationStatus}.
      */
-    public static AllocationDecision fromAllocationStatus(AllocationStatus allocationStatus) {
-        if (allocationStatus == null) {
+    public static AllocationDecision fromAllocationStatus(FailedAllocationStatus failedAllocationStatus) {
+        if (failedAllocationStatus == null) {
             return YES;
         } else {
-            return switch (allocationStatus) {
+            return switch (failedAllocationStatus) {
                 case DECIDERS_THROTTLED -> THROTTLED;
                 case FETCHING_SHARD_DATA -> AWAITING_INFO;
                 case DELAYED_ALLOCATION -> ALLOCATION_DELAYED;
@@ -111,8 +119,8 @@ public enum AllocationDecision implements Writeable {
      */
     public static AllocationDecision fromDecisionType(Decision.Type type) {
         return switch (type) {
-            // TODO: should not_preferred have own variant? ES-12729
-            case YES, NOT_PREFERRED -> YES;
+            case YES -> YES;
+            case NOT_PREFERRED -> NOT_PREFERRED;
             case THROTTLE -> THROTTLED;
             case NO -> NO;
         };

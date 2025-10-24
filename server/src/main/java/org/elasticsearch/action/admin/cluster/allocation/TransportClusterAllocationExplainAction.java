@@ -113,7 +113,7 @@ public class TransportClusterAllocationExplainAction extends TransportMasterNode
         );
 
         ShardRouting shardRouting = findShardToExplain(request, allocation, projectIds);
-        logger.debug("explaining the allocation for [{}], found shard [{}]", request, shardRouting);
+        logger.info("explaining the allocation for [{}], found shard [{}]", request, shardRouting);
 
         ClusterAllocationExplanation cae = explainShard(
             shardRouting,
@@ -123,6 +123,9 @@ public class TransportClusterAllocationExplainAction extends TransportMasterNode
             request.useAnyUnassignedShard() == false,
             allocationService
         );
+
+        logger.info("~~~TransportClusterAllocationExplainAction: request: " + request + ", explanation: " + cae);
+
         listener.onResponse(new ClusterAllocationExplainResponse(cae));
     }
 
