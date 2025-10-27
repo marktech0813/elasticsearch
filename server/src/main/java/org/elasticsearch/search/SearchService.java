@@ -1938,15 +1938,11 @@ public class SearchService extends AbstractLifecycleComponent implements IndexEv
         final List<CanMatchNodeResponse.ResponseOrFailure> responses = new ArrayList<>(shardLevelRequests.size());
         for (var shardLevelRequest : shardLevelRequests) {
             long shardCanMatchStartTimeInNanos = System.nanoTime();
-            final ShardSearchRequest shardSearchRequest = request.createShardSearchRequest(shardLevelRequest);
+            ShardSearchRequest shardSearchRequest = request.createShardSearchRequest(shardLevelRequest);
             final IndexService indexService = indicesService.indexServiceSafe(shardSearchRequest.shardId().getIndex());
             final IndexShard indexShard = indexService.getShard(shardSearchRequest.shardId().id());
-            try (SearchContext searchContext = createSearchContext(shardSearchRequest, defaultSearchTimeout)) {
-                responses.add(new CanMatchNodeResponse.ResponseOrFailure(canMatch(shardSearchRequest)));
-                indexShard.getSearchOperationListener().onCanMatchPhase(searchContext, System.nanoTime() - shardCanMatchStartTimeInNanos);
-            } catch (IOException e) {
-                responses.add(new CanMatchNodeResponse.ResponseOrFailure(e));
-            }
+            responses.add(new CanMatchNodeResponse.ResponseOrFailure(canMatch(shardSearchRequest)));
+            indexShard.getSearchOperationListener().onCanMatchPhase(shardSearchRequest, System.nanoTime() - shardCanMatchStartTimeInNanos);
         }
         listener.onResponse(new CanMatchNodeResponse(responses));
     }

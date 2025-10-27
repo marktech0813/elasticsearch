@@ -12,6 +12,7 @@ import org.apache.logging.log4j.Logger;
 import org.elasticsearch.ExceptionsHelper;
 import org.elasticsearch.search.internal.ReaderContext;
 import org.elasticsearch.search.internal.SearchContext;
+import org.elasticsearch.search.internal.ShardSearchRequest;
 import org.elasticsearch.transport.TransportRequest;
 
 import java.util.List;
@@ -91,10 +92,10 @@ public interface SearchOperationListener {
      * Executed after the can-match phase successfully finished.
      * Note: this is not invoked if the can match phase execution failed.
      *
-     * @param searchContext the current search context
+     * @param shardSearchRequest the current shard search request
      * @param tookInNanos the number of nanoseconds the can-match execution took
      */
-    default void onCanMatchPhase(SearchContext searchContext, long tookInNanos) {}
+    default void onCanMatchPhase(ShardSearchRequest shardSearchRequest, long tookInNanos) {}
 
     /**
      * Executed when a new reader context was created
@@ -247,10 +248,10 @@ public interface SearchOperationListener {
         }
 
         @Override
-        public void onCanMatchPhase(SearchContext searchContext, long tookInNanos) {
+        public void onCanMatchPhase(ShardSearchRequest shardSearchRequest, long tookInNanos) {
             for (SearchOperationListener listener : listeners) {
                 try {
-                    listener.onCanMatchPhase(searchContext, tookInNanos);
+                    listener.onCanMatchPhase(shardSearchRequest, tookInNanos);
                 } catch (Exception e) {
                     logger.warn(() -> "onCanMatchPhase listener [" + listener + "] failed", e);
                 }
