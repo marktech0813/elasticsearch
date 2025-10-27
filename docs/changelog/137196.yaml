@@ -1,0 +1,5 @@
+pr: 137196
+summary: Can match phase shard APM metric with search request context
+area: Search
+type: enhancement
+issues: []
