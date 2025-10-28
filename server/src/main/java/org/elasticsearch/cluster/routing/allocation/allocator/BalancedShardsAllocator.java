@@ -583,10 +583,8 @@ public class BalancedShardsAllocator implements ShardsAllocator {
                     nodeDecisions
                 );
             } else {
-                return MoveDecision.rebalance(
-                    canRemain,
-                    canRebalance,
-                    /// TODO DIANNA NOMERGE: could be NOT_PREFERRED, which should be a NO...
+                return MoveDecision.rebalance(canRemain, canRebalance,
+                /// TODO DIANNA NOMERGE: could be NOT_PREFERRED, which should be a NO...
                     /// What do here?
                     AllocationDecision.fromDecisionType(rebalanceCanAllocateDecisionType),
                     targetNode != null ? targetNode.routingNode.node() : null,

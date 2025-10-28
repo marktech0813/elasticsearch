@@ -300,6 +300,13 @@ public class WriteLoadConstraintDeciderIT extends ESIntegTestCase {
         TestHarness harness = setUpThreeTestNodesAndAllIndexShardsOnFirstNode();
         runCanRemainNotPreferredIsIgnoredWhenAllOtherNodesReturnNotPreferred(harness);
 
+        /**
+         * Running the {@link #runCanRemainNotPreferredIsIgnoredWhenAllOtherNodesReturnNotPreferred} logic should set up a cluster where
+         * shards are all allocated to a {@link AllocationDeciders#canRemain} {@link Decision#NOT_PREFERRED} node, while the other nodes
+         * return {@link AllocationDeciders#canAllocate} {@link Decision#NOT_PREFERRED} responses. This should exercise NOT_PREFERRED in
+         * the allocation/explain paths for remaining on a node AND assignment to other nodes.
+         */
+
         ClusterAllocationExplainRequest allocationExplainRequest = new ClusterAllocationExplainRequest(
             TEST_REQUEST_TIMEOUT,
             harness.indexName,
@@ -311,21 +318,17 @@ public class WriteLoadConstraintDeciderIT extends ESIntegTestCase {
         logger.info("---> Allocation explain response: " + Strings.toString(allocationExplainResponse.getExplanation(), true, true));
 
         var decision = allocationExplainResponse.getExplanation().getShardAllocationDecision().getMoveDecision();
-        assertThat(decision.getAllocationDecision(), equalTo(AllocationDecision.NOT_PREFERRED));
-        assertNull(decision.getTargetNode());
         assertThat(decision.getCanRemainDecision().type(), equalTo(Decision.NOT_PREFERRED.type()));
-        allocationExplainResponse.getExplanation()
+        assertNull(decision.getTargetNode());
+        assertThat(decision.getAllocationDecision(), equalTo(AllocationDecision.NOT_PREFERRED));
+
+        var canAllocateDecisions = allocationExplainResponse.getExplanation()
             .getShardAllocationDecision()
             .getMoveDecision()
-            .getNodeDecisions()
-            .forEach(nodeDecision -> {
-                assertThat(nodeDecision.getNodeDecision(), equalTo(AllocationDecision.NOT_PREFERRED));
-            });
-
-        assertThat(decision.getAllocationDecision(), equalTo(AllocationDecision.NOT_PREFERRED));
+            .getNodeDecisions();
+        assertThat(canAllocateDecisions.size(), equalTo(2));
+        canAllocateDecisions.forEach(nodeDecision -> assertThat(nodeDecision.getNodeDecision(), equalTo(AllocationDecision.NOT_PREFERRED)));
     }
-    // TODO (DIANNA) NOMERGE: Notes end of Friday
-    // Set up the can remain and can allocate to return NOT_PREFERRED, they should not cancel each other out -- check that code.
 
     @TestLogging(
         reason = "track when reconciliation has completed",
