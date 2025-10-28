@@ -500,8 +500,8 @@ public class BalancedShardsAllocator implements ShardsAllocator {
                 if (node == currentNode) {
                     continue; // skip over node we're currently allocated to
                 }
+                ////// TODO DIANNA NOMERGE: can return NOT_PREFERRED. Test coverage?
                 final Decision canAllocate = deciders.canAllocate(shard, node.getRoutingNode(), allocation);
-                /// can return NOT_PREF
                 // the current weight of the node in the cluster, as computed by the weight function;
                 // this is a comparison of the number of shards on this node to the number of shards
                 // that should be on each node on average (both taking the cluster as a whole into account
@@ -531,7 +531,7 @@ public class BalancedShardsAllocator implements ShardsAllocator {
                     if (rebalanceConditionsMet && canAllocate.type().higherThan(rebalanceCanAllocateDecisionType)) {
                         // rebalance to the node, only will get overwritten if the decision here is to
                         // THROTTLE and we get a decision with YES on another node
-                        rebalanceCanAllocateDecisionType = canAllocate.type(); //// NOT_PREF possible
+                        rebalanceCanAllocateDecisionType = canAllocate.type(); //// TODO DIANNA NOMERGE: NOT_PREFERRED possible
                         targetNode = node;
                     }
                 }
@@ -586,7 +586,9 @@ public class BalancedShardsAllocator implements ShardsAllocator {
                 return MoveDecision.rebalance(
                     canRemain,
                     canRebalance,
-                    AllocationDecision.fromDecisionType(rebalanceCanAllocateDecisionType), ///  could be NOT_PREFERRED, which should be a no
+                    /// TODO DIANNA NOMERGE: could be NOT_PREFERRED, which should be a NO...
+                    /// What do here?
+                    AllocationDecision.fromDecisionType(rebalanceCanAllocateDecisionType),
                     targetNode != null ? targetNode.routingNode.node() : null,
                     currentNodeWeightRanking,
                     nodeDecisions
@@ -975,8 +977,10 @@ public class BalancedShardsAllocator implements ShardsAllocator {
                         nodeResults.add(new NodeAllocationResult(currentNode.getRoutingNode().node(), allocationDecision, ++weightRanking));
                     }
                     if (allocationDecision.type() == Type.NOT_PREFERRED && remainDecision.type() == Type.NOT_PREFERRED) {
-                        // Relocating a shard from one NOT_PREFERRED node to another would not improve the situation.
+                        // Whether or not a relocation target node can be found, it's important to explain the canAllocate response as
+                        // NOT_PREFERRED, as opposed to NO.
                         bestDecision = Type.NOT_PREFERRED;
+                        // Relocating a shard from one NOT_PREFERRED node to another NOT_PREFERRED node would not improve the situation.
                         continue;
                     }
                     if (allocationDecision.type().higherThan(bestDecision)) {

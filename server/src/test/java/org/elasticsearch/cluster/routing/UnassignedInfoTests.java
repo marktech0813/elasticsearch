@@ -943,7 +943,7 @@ public class UnassignedInfoTests extends ESAllocationTestCase {
             System.nanoTime(),
             System.currentTimeMillis(),
             delayedFlag,
-            AllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             reason == UnassignedInfo.Reason.ALLOCATION_FAILED ? Set.of(randomIdentifier()) : Set.of(),
             lastAllocatedNodeId
         );
