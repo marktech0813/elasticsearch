@@ -246,8 +246,8 @@ public class DesiredBalanceShardsAllocator implements ShardsAllocator {
     }
 
     @Override
-    public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
-        return delegateAllocator.decideShardAllocationExplain(shard, allocation);
+    public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
+        return delegateAllocator.decideShardAllocation(shard, allocation);
     }
 
     @Override

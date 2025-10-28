@@ -282,7 +282,7 @@ public class TestShardRouting {
             unassignedTimeNanos,
             unassignedTimeMillis,
             delayed,
-            UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             Set.of(),
             lastAllocatedNodeId
         );

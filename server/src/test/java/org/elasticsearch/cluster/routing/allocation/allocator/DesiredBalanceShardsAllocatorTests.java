@@ -112,15 +112,15 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
     public void testGatewayAllocatorStillFetching() {
         testAllocate(
             (shardRouting, allocation, unassignedAllocationHandler) -> unassignedAllocationHandler.removeAndIgnore(
-                UnassignedInfo.FailedAllocationStatus.FETCHING_SHARD_DATA,
+                UnassignedInfo.AllocationStatus.FETCHING_SHARD_DATA,
                 allocation.changes()
             ),
             routingTable -> {
                 var shardRouting = routingTable.shardRoutingTable("test-index", 0).primaryShard();
                 assertFalse(shardRouting.assignedToNode());
                 assertThat(
-                    shardRouting.unassignedInfo().lastFailedAllocationStatus(),
-                    equalTo(UnassignedInfo.FailedAllocationStatus.FETCHING_SHARD_DATA)
+                    shardRouting.unassignedInfo().lastAllocationStatus(),
+                    equalTo(UnassignedInfo.AllocationStatus.FETCHING_SHARD_DATA)
                 );
             }
         );
@@ -130,10 +130,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
         testAllocate((shardRouting, allocation, unassignedAllocationHandler) -> {}, routingTable -> {
             var shardRouting = routingTable.shardRoutingTable("test-index", 0).primaryShard();
             assertTrue(shardRouting.assignedToNode());// assigned by a followup reconciliation
-            assertThat(
-                shardRouting.unassignedInfo().lastFailedAllocationStatus(),
-                equalTo(UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT)
-            );
+            assertThat(shardRouting.unassignedInfo().lastAllocationStatus(), equalTo(UnassignedInfo.AllocationStatus.NO_ATTEMPT));
         });
     }
 
@@ -265,7 +262,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
             unassignedTimeNanos,
             TimeValue.nsecToMSec(unassignedTimeNanos),
             true,
-            UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             Set.of(),
             "node-3"
         );
@@ -323,7 +320,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
             new AllocationDeciders(List.of()),
             createGatewayAllocator(
                 (shardRouting, allocation, unassignedAllocationHandler) -> unassignedAllocationHandler.removeAndIgnore(
-                    UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+                    UnassignedInfo.AllocationStatus.NO_ATTEMPT,
                     allocation.changes()
                 )
             ),
@@ -383,7 +380,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
 
         var gatewayAllocator = createGatewayAllocator((shardRouting, allocation, unassignedAllocationHandler) -> {
             if (shardRouting.getIndexName().equals(ignoredIndexName)) {
-                unassignedAllocationHandler.removeAndIgnore(UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT, allocation.changes());
+                unassignedAllocationHandler.removeAndIgnore(UnassignedInfo.AllocationStatus.NO_ATTEMPT, allocation.changes());
             }
         });
         var shardsAllocator = new ShardsAllocator() {
@@ -401,7 +398,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
             }
 
             @Override
-            public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
+            public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
                 throw new AssertionError("only used for allocation explain");
             }
         };
@@ -855,7 +852,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
             }
 
             @Override
-            public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
+            public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
                 throw new AssertionError("only used for allocation explain");
             }
         };
@@ -1353,7 +1350,7 @@ public class DesiredBalanceShardsAllocatorTests extends ESAllocationTestCase {
             }
 
             @Override
-            public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
+            public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
                 throw new AssertionError("only used for allocation explain");
             }
         };

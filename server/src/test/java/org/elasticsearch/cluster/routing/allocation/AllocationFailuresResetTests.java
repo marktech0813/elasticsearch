@@ -76,7 +76,7 @@ public class AllocationFailuresResetTests extends ESTestCase {
             0,
             0,
             false,
-            UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             Set.of(),
             null
         );

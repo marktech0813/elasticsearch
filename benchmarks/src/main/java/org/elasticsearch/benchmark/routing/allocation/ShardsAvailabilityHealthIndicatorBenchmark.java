@@ -116,7 +116,7 @@ public class ShardsAvailabilityHealthIndicatorBenchmark {
             System.nanoTime(),
             System.currentTimeMillis(),
             false,
-            UnassignedInfo.FailedAllocationStatus.DECIDERS_NO,
+            UnassignedInfo.AllocationStatus.DECIDERS_NO,
             failedNodeIds,
             null
         );

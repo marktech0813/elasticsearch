@@ -139,7 +139,7 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
             final var shardRouting = unassigned.next();
             if (shardRouting.primary() && shardRouting.shardId().id() == 1) {
                 final var unassignedInfo = shardRouting.unassignedInfo();
-                assertThat(unassignedInfo.lastFailedAllocationStatus(), equalTo(UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT));
+                assertThat(unassignedInfo.lastAllocationStatus(), equalTo(UnassignedInfo.AllocationStatus.NO_ATTEMPT));
                 unassigned.updateUnassigned(
                     new UnassignedInfo(
                         unassignedInfo.reason(),
@@ -149,7 +149,7 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
                         unassignedInfo.unassignedTimeNanos(),
                         unassignedInfo.unassignedTimeMillis(),
                         unassignedInfo.delayed(),
-                        UnassignedInfo.FailedAllocationStatus.DECIDERS_THROTTLED,
+                        UnassignedInfo.AllocationStatus.DECIDERS_THROTTLED,
                         unassignedInfo.failedNodeIds(),
                         unassignedInfo.lastAllocatedNodeId()
                     ),
@@ -171,11 +171,11 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
         for (ShardRouting shardRouting : routingAllocation.routingNodes().unassigned()) {
             assertTrue(shardRouting.toString(), shardRouting.unassigned());
             assertThat(
-                shardRouting.unassignedInfo().lastFailedAllocationStatus(),
+                shardRouting.unassignedInfo().lastAllocationStatus(),
                 equalTo(
                     shardRouting.primary() && shardRouting.shardId().id() == 1
-                        ? UnassignedInfo.FailedAllocationStatus.DECIDERS_THROTTLED
-                        : UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT
+                        ? UnassignedInfo.AllocationStatus.DECIDERS_THROTTLED
+                        : UnassignedInfo.AllocationStatus.NO_ATTEMPT
                 )
             );
         }
@@ -197,14 +197,14 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
         for (ShardRouting shardRouting : routingAllocation.routingNodes().unassigned()) {
             assertTrue(shardRouting.toString(), shardRouting.unassigned());
             assertThat(
-                shardRouting.unassignedInfo().lastFailedAllocationStatus(),
+                shardRouting.unassignedInfo().lastAllocationStatus(),
                 equalTo(
                     // we only update primaries, and only if currently NO_ATTEMPT
                     shardRouting.primary()
                         ? shardRouting.shardId().id() == 1
-                            ? UnassignedInfo.FailedAllocationStatus.DECIDERS_THROTTLED
-                            : UnassignedInfo.FailedAllocationStatus.DECIDERS_NO
-                        : UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT
+                            ? UnassignedInfo.AllocationStatus.DECIDERS_THROTTLED
+                            : UnassignedInfo.AllocationStatus.DECIDERS_NO
+                        : UnassignedInfo.AllocationStatus.NO_ATTEMPT
                 )
             );
         }
@@ -712,8 +712,7 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
                 .replicaShards()
                 .stream()
                 .allMatch(
-                    shardRouting -> shardRouting.unassignedInfo()
-                        .lastFailedAllocationStatus() == UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT
+                    shardRouting -> shardRouting.unassignedInfo().lastAllocationStatus() == UnassignedInfo.AllocationStatus.NO_ATTEMPT
                 )
         );
     }
@@ -758,9 +757,9 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
         final var redState = startInitializingShardsAndReroute(allocationService, clusterState);
         assertEquals(
             nonYesDecision == Decision.NO
-                ? UnassignedInfo.FailedAllocationStatus.DECIDERS_NO
-                : UnassignedInfo.FailedAllocationStatus.DECIDERS_THROTTLED,
-            redState.routingTable().shardRoutingTable("index-0", 0).primaryShard().unassignedInfo().lastFailedAllocationStatus()
+                ? UnassignedInfo.AllocationStatus.DECIDERS_NO
+                : UnassignedInfo.AllocationStatus.DECIDERS_THROTTLED,
+            redState.routingTable().shardRoutingTable("index-0", 0).primaryShard().unassignedInfo().lastAllocationStatus()
         );
 
         assignPrimary.set(true);
@@ -769,7 +768,7 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
             startInitializingShardsAndReroute(allocationService, redState)
         );
         for (final var shardRouting : yellowState.routingTable().shardRoutingTable("index-0", 0).replicaShards()) {
-            assertEquals(UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT, shardRouting.unassignedInfo().lastFailedAllocationStatus());
+            assertEquals(UnassignedInfo.AllocationStatus.NO_ATTEMPT, shardRouting.unassignedInfo().lastAllocationStatus());
         }
     }
 
@@ -1477,7 +1476,7 @@ public class DesiredBalanceReconcilerTests extends ESAllocationTestCase {
             }
 
             @Override
-            public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
+            public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
                 throw new AssertionError("should not be called");
             }
         }, clusterInfoService, snapshotsInfoService, TestShardRoutingRoleStrategies.DEFAULT_ROLE_ONLY);

@@ -10,7 +10,7 @@
 package org.elasticsearch.cluster.routing.allocation;
 
 import org.elasticsearch.cluster.node.DiscoveryNode;
-import org.elasticsearch.cluster.routing.UnassignedInfo.FailedAllocationStatus;
+import org.elasticsearch.cluster.routing.UnassignedInfo.AllocationStatus;
 import org.elasticsearch.cluster.routing.allocation.decider.Decision;
 import org.elasticsearch.cluster.routing.allocation.decider.Decision.Type;
 import org.elasticsearch.common.collect.Iterators;
@@ -37,7 +37,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
     public static final AllocateUnassignedDecision NOT_TAKEN = new AllocateUnassignedDecision(
         null,
         null,
-        FailedAllocationStatus.NO_ATTEMPT,
+        AllocationStatus.NO_ATTEMPT,
         null,
         false,
         0L,
@@ -47,34 +47,34 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      * a map of cached common no/throttle decisions that don't need explanations,
      * this helps prevent unnecessary object allocations for the non-explain API case
      */
-    private static final Map<FailedAllocationStatus, AllocateUnassignedDecision> CACHED_DECISIONS;
+    private static final Map<AllocationStatus, AllocateUnassignedDecision> CACHED_DECISIONS;
     static {
-        Map<FailedAllocationStatus, AllocateUnassignedDecision> cachedDecisions = new EnumMap<>(FailedAllocationStatus.class);
+        Map<AllocationStatus, AllocateUnassignedDecision> cachedDecisions = new EnumMap<>(AllocationStatus.class);
         cachedDecisions.put(
-            FailedAllocationStatus.FETCHING_SHARD_DATA,
-            new AllocateUnassignedDecision(null, null, FailedAllocationStatus.FETCHING_SHARD_DATA, null, false, 0L, 0L)
+            AllocationStatus.FETCHING_SHARD_DATA,
+            new AllocateUnassignedDecision(null, null, AllocationStatus.FETCHING_SHARD_DATA, null, false, 0L, 0L)
         );
         cachedDecisions.put(
-            FailedAllocationStatus.NO_VALID_SHARD_COPY,
-            new AllocateUnassignedDecision(null, null, FailedAllocationStatus.NO_VALID_SHARD_COPY, null, false, 0L, 0L)
+            AllocationStatus.NO_VALID_SHARD_COPY,
+            new AllocateUnassignedDecision(null, null, AllocationStatus.NO_VALID_SHARD_COPY, null, false, 0L, 0L)
         );
         cachedDecisions.put(
-            FailedAllocationStatus.DECIDERS_NO,
-            new AllocateUnassignedDecision(null, null, FailedAllocationStatus.DECIDERS_NO, null, false, 0L, 0L)
+            AllocationStatus.DECIDERS_NO,
+            new AllocateUnassignedDecision(null, null, AllocationStatus.DECIDERS_NO, null, false, 0L, 0L)
         );
         cachedDecisions.put(
-            FailedAllocationStatus.DECIDERS_THROTTLED,
-            new AllocateUnassignedDecision(null, null, FailedAllocationStatus.DECIDERS_THROTTLED, null, false, 0L, 0L)
+            AllocationStatus.DECIDERS_THROTTLED,
+            new AllocateUnassignedDecision(null, null, AllocationStatus.DECIDERS_THROTTLED, null, false, 0L, 0L)
         );
         cachedDecisions.put(
-            FailedAllocationStatus.DELAYED_ALLOCATION,
-            new AllocateUnassignedDecision(null, null, FailedAllocationStatus.DELAYED_ALLOCATION, null, false, 0L, 0L)
+            AllocationStatus.DELAYED_ALLOCATION,
+            new AllocateUnassignedDecision(null, null, AllocationStatus.DELAYED_ALLOCATION, null, false, 0L, 0L)
         );
         CACHED_DECISIONS = Collections.unmodifiableMap(cachedDecisions);
     }
 
     @Nullable
-    private final FailedAllocationStatus failedAllocationStatus;
+    private final AllocationStatus allocationStatus;
     @Nullable
     private final String allocationId;
     private final boolean reuseStore;
@@ -84,16 +84,16 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
     private AllocateUnassignedDecision(
         DiscoveryNode assignedNode,
         List<NodeAllocationResult> nodeDecisions,
-        FailedAllocationStatus failedAllocationStatus,
+        AllocationStatus allocationStatus,
         String allocationId,
         boolean reuseStore,
         long remainingDelayInMillis,
         long configuredDelayInMillis
     ) {
         super(assignedNode, nodeDecisions);
-        assert assignedNode != null || failedAllocationStatus != null : "a yes decision must have a node to assign the shard to";
+        assert assignedNode != null || allocationStatus != null : "a yes decision must have a node to assign the shard to";
         assert allocationId == null || assignedNode != null : "allocation id can only be null if the assigned node is null";
-        this.failedAllocationStatus = failedAllocationStatus;
+        this.allocationStatus = allocationStatus;
         this.allocationId = allocationId;
         this.reuseStore = reuseStore;
         this.remainingDelayInMillis = remainingDelayInMillis;
@@ -102,7 +102,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
 
     public AllocateUnassignedDecision(StreamInput in) throws IOException {
         super(in);
-        failedAllocationStatus = in.readOptionalWriteable(FailedAllocationStatus::readFrom);
+        allocationStatus = in.readOptionalWriteable(AllocationStatus::readFrom);
         allocationId = in.readOptionalString();
         reuseStore = in.readBoolean();
         remainingDelayInMillis = in.readVLong();
@@ -110,48 +110,45 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
     }
 
     /**
-     * Returns a NO decision with the given {@link FailedAllocationStatus}, and the individual node-level
+     * Returns a NO decision with the given {@link AllocationStatus}, and the individual node-level
      * decisions that comprised the final NO decision if in explain mode.
      */
-    public static AllocateUnassignedDecision no(
-        FailedAllocationStatus failedAllocationStatus,
-        @Nullable List<NodeAllocationResult> decisions
-    ) {
-        return no(failedAllocationStatus, decisions, false);
+    public static AllocateUnassignedDecision no(AllocationStatus allocationStatus, @Nullable List<NodeAllocationResult> decisions) {
+        return no(allocationStatus, decisions, false);
     }
 
     /**
      * Returns a NO decision for a delayed shard allocation on a replica shard, with the individual node-level
      * decisions that comprised the final NO decision, if in explain mode.  Instances created with this
-     * method will return {@link FailedAllocationStatus#DELAYED_ALLOCATION} for {@link #getAllocationStatus()}.
+     * method will return {@link AllocationStatus#DELAYED_ALLOCATION} for {@link #getAllocationStatus()}.
      */
     public static AllocateUnassignedDecision delayed(long remainingDelay, long totalDelay, @Nullable List<NodeAllocationResult> decisions) {
-        return no(FailedAllocationStatus.DELAYED_ALLOCATION, decisions, false, remainingDelay, totalDelay);
+        return no(AllocationStatus.DELAYED_ALLOCATION, decisions, false, remainingDelay, totalDelay);
     }
 
     /**
-     * Returns a NO decision with the given {@link FailedAllocationStatus}, and the individual node-level
+     * Returns a NO decision with the given {@link AllocationStatus}, and the individual node-level
      * decisions that comprised the final NO decision if in explain mode.
      */
     public static AllocateUnassignedDecision no(
-        FailedAllocationStatus failedAllocationStatus,
+        AllocationStatus allocationStatus,
         @Nullable List<NodeAllocationResult> decisions,
         boolean reuseStore
     ) {
-        return no(failedAllocationStatus, decisions, reuseStore, 0L, 0L);
+        return no(allocationStatus, decisions, reuseStore, 0L, 0L);
     }
 
     private static AllocateUnassignedDecision no(
-        FailedAllocationStatus failedAllocationStatus,
+        AllocationStatus allocationStatus,
         @Nullable List<NodeAllocationResult> decisions,
         boolean reuseStore,
         long remainingDelay,
         long totalDelay
     ) {
         if (decisions != null) {
-            return new AllocateUnassignedDecision(null, decisions, failedAllocationStatus, null, reuseStore, remainingDelay, totalDelay);
+            return new AllocateUnassignedDecision(null, decisions, allocationStatus, null, reuseStore, remainingDelay, totalDelay);
         } else {
-            return getCachedDecision(failedAllocationStatus);
+            return getCachedDecision(allocationStatus);
         }
     }
 
@@ -161,9 +158,9 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      */
     public static AllocateUnassignedDecision throttle(@Nullable List<NodeAllocationResult> decisions) {
         if (decisions != null) {
-            return new AllocateUnassignedDecision(null, decisions, FailedAllocationStatus.DECIDERS_THROTTLED, null, false, 0L, 0L);
+            return new AllocateUnassignedDecision(null, decisions, AllocationStatus.DECIDERS_THROTTLED, null, false, 0L, 0L);
         } else {
-            return getCachedDecision(FailedAllocationStatus.DECIDERS_THROTTLED);
+            return getCachedDecision(AllocationStatus.DECIDERS_THROTTLED);
         }
     }
 
@@ -190,21 +187,21 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
         @Nullable List<NodeAllocationResult> nodeDecisions
     ) {
         final Type decisionType = decision.type();
-        FailedAllocationStatus failedAllocationStatus = switch (decisionType) {
+        AllocationStatus allocationStatus = switch (decisionType) {
             case YES, NOT_PREFERRED -> null;
-            default -> FailedAllocationStatus.fromDecision(decisionType);
+            default -> AllocationStatus.fromDecision(decisionType);
         };
-        return new AllocateUnassignedDecision(assignedNode, nodeDecisions, failedAllocationStatus, null, false, 0L, 0L);
+        return new AllocateUnassignedDecision(assignedNode, nodeDecisions, allocationStatus, null, false, 0L, 0L);
     }
 
-    private static AllocateUnassignedDecision getCachedDecision(FailedAllocationStatus failedAllocationStatus) {
-        AllocateUnassignedDecision decision = CACHED_DECISIONS.get(failedAllocationStatus);
-        return Objects.requireNonNull(decision, "precomputed decision not found for " + failedAllocationStatus);
+    private static AllocateUnassignedDecision getCachedDecision(AllocationStatus allocationStatus) {
+        AllocateUnassignedDecision decision = CACHED_DECISIONS.get(allocationStatus);
+        return Objects.requireNonNull(decision, "precomputed decision not found for " + allocationStatus);
     }
 
     @Override
     public boolean isDecisionTaken() {
-        return failedAllocationStatus != FailedAllocationStatus.NO_ATTEMPT;
+        return allocationStatus != AllocationStatus.NO_ATTEMPT;
     }
 
     /**
@@ -214,7 +211,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      */
     public AllocationDecision getAllocationDecision() {
         checkDecisionState();
-        return AllocationDecision.fromAllocationStatus(failedAllocationStatus);
+        return AllocationDecision.fromAllocationStatus(allocationStatus);
     }
 
     /**
@@ -223,9 +220,9 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      * returns {@code false}, then invoking this method will throw an {@code IllegalStateException}.
      */
     @Nullable
-    public FailedAllocationStatus getAllocationStatus() {
+    public AllocationStatus getAllocationStatus() {
         checkDecisionState();
-        return failedAllocationStatus;
+        return allocationStatus;
     }
 
     /**
@@ -245,7 +242,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      * Gets the remaining delay for allocating the replica shard when a node holding the replica left
      * the cluster and the deciders are waiting to see if the node returns before allocating the replica
      * elsewhere.  Only returns a meaningful positive value if {@link #getAllocationStatus()} returns
-     * {@link FailedAllocationStatus#DELAYED_ALLOCATION}.  If {@link #isDecisionTaken()} returns {@code false},
+     * {@link AllocationStatus#DELAYED_ALLOCATION}.  If {@link #isDecisionTaken()} returns {@code false},
      * then invoking this method will throw an {@code IllegalStateException}.
      */
     public long getRemainingDelayInMillis() {
@@ -257,7 +254,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
      * Gets the total configured delay for allocating the replica shard when a node holding the replica left
      * the cluster and the deciders are waiting to see if the node returns before allocating the replica
      * elsewhere.  Only returns a meaningful positive value if {@link #getAllocationStatus()} returns
-     * {@link FailedAllocationStatus#DELAYED_ALLOCATION}.  If {@link #isDecisionTaken()} returns {@code false},
+     * {@link AllocationStatus#DELAYED_ALLOCATION}.  If {@link #isDecisionTaken()} returns {@code false},
      * then invoking this method will throw an {@code IllegalStateException}.
      */
     public long getConfiguredDelayInMillis() {
@@ -314,7 +311,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
             if (allocationId != null) {
                 builder.field("allocation_id", allocationId);
             }
-            if (failedAllocationStatus == FailedAllocationStatus.DELAYED_ALLOCATION) {
+            if (allocationStatus == AllocationStatus.DELAYED_ALLOCATION) {
                 builder.humanReadableField(
                     "configured_delay_in_millis",
                     "configured_delay",
@@ -333,7 +330,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
     @Override
     public void writeTo(StreamOutput out) throws IOException {
         super.writeTo(out);
-        out.writeOptionalWriteable(failedAllocationStatus);
+        out.writeOptionalWriteable(allocationStatus);
         out.writeOptionalString(allocationId);
         out.writeBoolean(reuseStore);
         out.writeVLong(remainingDelayInMillis);
@@ -349,7 +346,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
             return false;
         }
         AllocateUnassignedDecision that = (AllocateUnassignedDecision) other;
-        return Objects.equals(failedAllocationStatus, that.failedAllocationStatus)
+        return Objects.equals(allocationStatus, that.allocationStatus)
             && Objects.equals(allocationId, that.allocationId)
             && reuseStore == that.reuseStore
             && configuredDelayInMillis == that.configuredDelayInMillis
@@ -359,7 +356,7 @@ public class AllocateUnassignedDecision extends AbstractAllocationDecision {
     @Override
     public int hashCode() {
         return 31 * super.hashCode() + Objects.hash(
-            failedAllocationStatus,
+            allocationStatus,
             allocationId,
             reuseStore,
             configuredDelayInMillis,

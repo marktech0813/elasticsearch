@@ -19,7 +19,7 @@ import org.elasticsearch.cluster.node.DiscoveryNode;
 import org.elasticsearch.cluster.node.DiscoveryNodeRole;
 import org.elasticsearch.cluster.routing.ShardRoutingState;
 import org.elasticsearch.cluster.routing.UnassignedInfo;
-import org.elasticsearch.cluster.routing.UnassignedInfo.FailedAllocationStatus;
+import org.elasticsearch.cluster.routing.UnassignedInfo.AllocationStatus;
 import org.elasticsearch.cluster.routing.UnassignedInfo.Reason;
 import org.elasticsearch.cluster.routing.allocation.AllocateUnassignedDecision;
 import org.elasticsearch.cluster.routing.allocation.AllocationDecision;
@@ -105,8 +105,8 @@ public final class ClusterAllocationExplainIT extends ESIntegTestCase {
         assertNotNull(unassignedInfo);
         assertEquals(Reason.NODE_LEFT, unassignedInfo.reason());
         assertTrue(
-            unassignedInfo.lastFailedAllocationStatus() == FailedAllocationStatus.FETCHING_SHARD_DATA
-                || unassignedInfo.lastFailedAllocationStatus() == FailedAllocationStatus.NO_VALID_SHARD_COPY
+            unassignedInfo.lastAllocationStatus() == AllocationStatus.FETCHING_SHARD_DATA
+                || unassignedInfo.lastAllocationStatus() == AllocationStatus.NO_VALID_SHARD_COPY
         );
 
         // verify cluster info
@@ -194,7 +194,7 @@ public final class ClusterAllocationExplainIT extends ESIntegTestCase {
         // verify unassigned info
         assertNotNull(unassignedInfo);
         assertEquals(Reason.NODE_LEFT, unassignedInfo.reason());
-        assertEquals(FailedAllocationStatus.NO_ATTEMPT, unassignedInfo.lastFailedAllocationStatus());
+        assertEquals(AllocationStatus.NO_ATTEMPT, unassignedInfo.lastAllocationStatus());
 
         // verify cluster info
         verifyClusterInfo(clusterInfo, includeDiskInfo, 2);
@@ -324,7 +324,7 @@ public final class ClusterAllocationExplainIT extends ESIntegTestCase {
         // verify unassigned info
         assertNotNull(unassignedInfo);
         assertEquals(Reason.NODE_LEFT, unassignedInfo.reason());
-        assertEquals(FailedAllocationStatus.NO_ATTEMPT, unassignedInfo.lastFailedAllocationStatus());
+        assertEquals(AllocationStatus.NO_ATTEMPT, unassignedInfo.lastAllocationStatus());
 
         // verify cluster info
         verifyClusterInfo(clusterInfo, includeDiskInfo, 3);
@@ -436,7 +436,7 @@ public final class ClusterAllocationExplainIT extends ESIntegTestCase {
         // verify unassigned info
         assertNotNull(unassignedInfo);
         assertEquals(Reason.INDEX_CREATED, unassignedInfo.reason());
-        assertEquals(FailedAllocationStatus.DECIDERS_NO, unassignedInfo.lastFailedAllocationStatus());
+        assertEquals(AllocationStatus.DECIDERS_NO, unassignedInfo.lastAllocationStatus());
 
         // verify cluster info
         verifyClusterInfo(clusterInfo, includeDiskInfo, 2);

@@ -81,7 +81,7 @@ public class ClusterAllocationExplainActionTests extends ESTestCase {
                 }
 
                 @Override
-                public ShardAllocationDecision decideShardAllocationExplain(ShardRouting shard, RoutingAllocation allocation) {
+                public ShardAllocationDecision decideShardAllocation(ShardRouting shard, RoutingAllocation allocation) {
                     if (shard.initializing() || shard.relocating()) {
                         return ShardAllocationDecision.NOT_TAKEN;
                     } else {
@@ -113,7 +113,7 @@ public class ClusterAllocationExplainActionTests extends ESTestCase {
                         """,
                     shard.unassignedInfo().reason(),
                     UnassignedInfo.DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(shard.unassignedInfo().unassignedTimeMillis())),
-                    AllocationDecision.fromAllocationStatus(shard.unassignedInfo().lastFailedAllocationStatus())
+                    AllocationDecision.fromAllocationStatus(shard.unassignedInfo().lastAllocationStatus())
                 )
                 : "",
             cae.getCurrentNode().getId(),

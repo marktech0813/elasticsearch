@@ -466,7 +466,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
                                 0,
                                 0,
                                 false,
-                                UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+                                UnassignedInfo.AllocationStatus.NO_ATTEMPT,
                                 Set.of(),
                                 null
                             )
@@ -2633,7 +2633,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
                     allocation.unassignedTimeNanos != null ? allocation.unassignedTimeNanos : 0,
                     0,
                     false,
-                    UnassignedInfo.FailedAllocationStatus.DELAYED_ALLOCATION,
+                    UnassignedInfo.AllocationStatus.DELAYED_ALLOCATION,
                     Set.of(),
                     allocation.nodeId
                 )
@@ -2691,7 +2691,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
             0,
             0,
             false,
-            UnassignedInfo.FailedAllocationStatus.NO_VALID_SHARD_COPY,
+            UnassignedInfo.AllocationStatus.NO_VALID_SHARD_COPY,
             Collections.emptySet(),
             null
         );
@@ -2706,7 +2706,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
             0,
             0,
             false,
-            UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             Collections.emptySet(),
             null
         );
@@ -2722,10 +2722,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
             unassignedTime.nanos(),
             unassignedTime.millis(),
             randomBoolean(),
-            randomValueOtherThan(
-                UnassignedInfo.FailedAllocationStatus.DECIDERS_NO,
-                () -> randomFrom(UnassignedInfo.FailedAllocationStatus.values())
-            ),
+            randomValueOtherThan(UnassignedInfo.AllocationStatus.DECIDERS_NO, () -> randomFrom(UnassignedInfo.AllocationStatus.values())),
             Set.of(),
             reason == UnassignedInfo.Reason.NODE_LEFT ? null : randomAlphaOfLength(20)
         );
@@ -2744,7 +2741,7 @@ public class ShardsAvailabilityHealthIndicatorServiceTests extends ESTestCase {
             unassignedTime.nanos(),
             unassignedTime.millis(),
             false,
-            UnassignedInfo.FailedAllocationStatus.DECIDERS_NO,
+            UnassignedInfo.AllocationStatus.DECIDERS_NO,
             Collections.emptySet(),
             null
         );

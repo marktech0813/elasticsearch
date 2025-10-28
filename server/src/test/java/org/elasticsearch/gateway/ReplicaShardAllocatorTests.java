@@ -216,7 +216,7 @@ public class ReplicaShardAllocatorTests extends ESAllocationTestCase {
                 System.nanoTime(),
                 System.currentTimeMillis(),
                 false,
-                UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+                UnassignedInfo.AllocationStatus.NO_ATTEMPT,
                 failedNodeIds,
                 null
             );
@@ -435,7 +435,7 @@ public class ReplicaShardAllocatorTests extends ESAllocationTestCase {
                 System.nanoTime(),
                 System.currentTimeMillis(),
                 false,
-                UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+                UnassignedInfo.AllocationStatus.NO_ATTEMPT,
                 Set.of("node-4"),
                 null
             );
@@ -488,7 +488,7 @@ public class ReplicaShardAllocatorTests extends ESAllocationTestCase {
             System.nanoTime(),
             System.currentTimeMillis(),
             false,
-            UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+            UnassignedInfo.AllocationStatus.NO_ATTEMPT,
             failedNodes,
             null
         );
@@ -548,7 +548,7 @@ public class ReplicaShardAllocatorTests extends ESAllocationTestCase {
                                         System.nanoTime(),
                                         System.currentTimeMillis(),
                                         delayed,
-                                        UnassignedInfo.FailedAllocationStatus.NO_ATTEMPT,
+                                        UnassignedInfo.AllocationStatus.NO_ATTEMPT,
                                         Collections.emptySet(),
                                         lastAllocatedNodeId
                                     ),
