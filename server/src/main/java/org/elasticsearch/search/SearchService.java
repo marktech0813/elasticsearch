@@ -1322,7 +1322,7 @@ public class SearchService extends AbstractLifecycleComponent implements IndexEv
         return createAndPutReaderContext(id, request, indexService, shard, reader, this::putReaderContext, true, keepAliveInMillis);
     }
 
-    private ReaderContext createAndPutReaderContext(
+    public ReaderContext createAndPutReaderContext(
         ShardSearchContextId id,
         ShardSearchRequest request,
         IndexService indexService,
