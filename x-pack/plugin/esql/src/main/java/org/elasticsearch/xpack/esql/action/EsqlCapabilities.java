@@ -1089,6 +1089,16 @@ public class EsqlCapabilities {
         SUBQUERY_IN_FROM_COMMAND(Build.current().isSnapshot()),
 
         /**
+         * Views.
+         */
+        VIEWS_V1(Build.current().isSnapshot()),
+
+        /**
+         * Views with branching (requires FORK).
+         */
+        VIEWS_WITH_BRANCHING(VIEWS_V1.isEnabled()),
+
+        /**
          * Support for the {@code leading_zeros} named parameter.
          */
         TO_IP_LEADING_ZEROS,
