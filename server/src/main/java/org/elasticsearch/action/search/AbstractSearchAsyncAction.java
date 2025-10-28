@@ -107,7 +107,7 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
 
     // protected for tests
     protected final SubscribableListener<Void> doneFuture = new SubscribableListener<>();
-    private final DiscoveryNodes discoveryNodes;
+    private final Supplier<DiscoveryNodes> discoveryNodes;
 
     AbstractSearchAsyncAction(
         String name,
@@ -163,7 +163,7 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
         this.concreteIndexBoosts = concreteIndexBoosts;
         this.clusterStateVersion = clusterState.version();
         this.mintransportVersion = clusterState.getMinTransportVersion();
-        this.discoveryNodes = clusterState.nodes();
+        this.discoveryNodes = () -> clusterState.nodes();
         this.aliasFilter = aliasFilter;
         this.results = resultConsumer;
         // register the release of the query consumer to free up the circuit breaker memory
@@ -626,7 +626,7 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
 
     protected BytesReference buildSearchContextId(ShardSearchFailure[] failures) {
         SearchSourceBuilder source = request.source();
-        // only (re-)build a search context id if we have a point in time
+        // only (re-)build a search context id if we are running a long-lived point-in-time request
         if (source != null && source.pointInTimeBuilder() != null && source.pointInTimeBuilder().singleSession() == false) {
             if (SearchService.PIT_RELOCATION_FEATURE_FLAG.isEnabled()) {
                 // we want to change node ids in the PIT id if any shards and its PIT context have moved
@@ -636,11 +636,10 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
                     namedWriteableRegistry,
                     mintransportVersion,
                     searchTransportService,
-                    discoveryNodes,
+                    discoveryNodes.get(),
                     logger
                 );
             } else {
-                logger.info("---> feature flag disabled");
                 return source.pointInTimeBuilder().getEncodedId();
             }
         } else {
@@ -662,6 +661,7 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
         // only create the following maps if we detect a change
         Map<ShardId, SearchContextIdForNode> updatedShardMap = null;
         Collection<SearchContextIdForNode> contextsToClose = null;
+        logger.debug("checking search result shards to detect PIT node changes");
         for (Result result : results) {
             SearchShardTarget searchShardTarget = result.getSearchShardTarget();
             ShardId shardId = searchShardTarget.getShardId();
@@ -682,25 +682,28 @@ abstract class AbstractSearchAsyncAction<Result extends SearchPhaseResult> exten
                         searchShardTarget.getNodeId(),
                         result.getContextId()
                     );
+                    logger.debug("changing node for PIT shard id from [{}] to [{}]", originalShard, updatedId);
                     updatedShardMap.put(shardId, updatedId);
                     contextsToClose.add(original.shards().get(shardId));
                 }
             }
         }
         if (idChanged) {
-            // we free all old contexts that have moved, just in case we have re-tried them elsewhere but they still exist in the old
-            // location
-            closeContexts(nodes, searchTransportService, contextsToClose, new ActionListener<Integer>() {
-                @Override
-                public void onResponse(Integer integer) {
-                    // ignore
-                }
+            // we free all old contexts that have moved, just in case we have re-tried them elsewhere
+            // but they still exist in the old location
+            if (contextsToClose != null) {
+                closeContexts(nodes, searchTransportService, contextsToClose, new ActionListener<Integer>() {
+                    @Override
+                    public void onResponse(Integer integer) {
+                        // ignore
+                    }
 
-                @Override
-                public void onFailure(Exception e) {
-                    logger.trace("Failure while freeing old point in time contexts", e);
-                }
-            }, logger);
+                    @Override
+                    public void onFailure(Exception e) {
+                        logger.trace("Failure while freeing old point in time contexts", e);
+                    }
+                }, logger);
+            }
             return SearchContextId.encode(updatedShardMap, original.aliasFilter(), mintransportVersion, ShardSearchFailure.EMPTY_ARRAY);
         } else {
             return originalPit.getEncodedId();
