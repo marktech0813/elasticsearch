@@ -1941,8 +1941,14 @@ public class SearchService extends AbstractLifecycleComponent implements IndexEv
             ShardSearchRequest shardSearchRequest = request.createShardSearchRequest(shardLevelRequest);
             final IndexService indexService = indicesService.indexServiceSafe(shardSearchRequest.shardId().getIndex());
             final IndexShard indexShard = indexService.getShard(shardSearchRequest.shardId().id());
-            responses.add(new CanMatchNodeResponse.ResponseOrFailure(canMatch(shardSearchRequest)));
-            indexShard.getSearchOperationListener().onCanMatchPhase(shardSearchRequest, System.nanoTime() - shardCanMatchStartTimeInNanos);
+            try {
+                // TODO remove the exception handling as it's now in canMatch itself
+                responses.add(new CanMatchNodeResponse.ResponseOrFailure(canMatch(shardSearchRequest)));
+                indexShard.getSearchOperationListener()
+                    .onCanMatchPhase(shardSearchRequest, System.nanoTime() - shardCanMatchStartTimeInNanos);
+            } catch (Exception e) {
+                responses.add(new CanMatchNodeResponse.ResponseOrFailure(e));
+            }
         }
         listener.onResponse(new CanMatchNodeResponse(responses));
     }

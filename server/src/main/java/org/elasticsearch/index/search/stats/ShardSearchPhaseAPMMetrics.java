@@ -58,7 +58,12 @@ public final class ShardSearchPhaseAPMMetrics implements SearchOperationListener
 
     @Override
     public void onCanMatchPhase(ShardSearchRequest shardSearchRequest, long tookInNanos) {
-        recordPhaseLatency(canMatchPhaseMetric, tookInNanos, shardSearchRequest, null);
+        recordPhaseLatency(
+            canMatchPhaseMetric,
+            tookInNanos,
+            shardSearchRequest,
+            null // we don't have the time range filter info at this point in the search
+        );
     }
 
     @Override
