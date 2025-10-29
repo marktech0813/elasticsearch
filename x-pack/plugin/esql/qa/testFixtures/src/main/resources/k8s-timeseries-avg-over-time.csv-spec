@@ -189,6 +189,24 @@ events:double      | pod:keyword | time_bucket:datetime
 11.5               | two         | 2024-05-10T00:20:00.000Z
 ;
 
+avg_over_time_all_value_types
+required_capability: ts_command_v0
+required_capability: time_series_window
+TS k8s | STATS events = sum(avg_over_time(events_received, 10minute)) by pod, time_bucket = bucket(@timestamp, 5minute) | SORT events desc, pod, time_bucket | LIMIT 10 ;
+
+events:double      | pod:keyword | time_bucket:datetime
+19.01010101010101  | one         | 2024-05-10T00:15:00.000Z
+18.1375            | three       | 2024-05-10T00:20:00.000Z
+17.711405529953918 | one         | 2024-05-10T00:10:00.000Z
+16.944444444444443 | two         | 2024-05-10T00:15:00.000Z
+16.485714285714288 | one         | 2024-05-10T00:20:00.000Z
+15.966666666666667 | two         | 2024-05-10T00:00:00.000Z
+15.746543778801843 | one         | 2024-05-10T00:05:00.000Z
+15.605820105820106 | two         | 2024-05-10T00:10:00.000Z
+15.396284829721363 | three       | 2024-05-10T00:05:00.000Z
+15.25              | three       | 2024-05-10T00:00:00.000Z
+;
+
 avg_over_time_aggregate_metric_double_implicit_casting
 required_capability: ts_command_v0
 required_capability: aggregate_metric_double_v0

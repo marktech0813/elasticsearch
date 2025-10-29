@@ -37,6 +37,27 @@ rate_bytes_in:double | cluster:keyword | time_bucket:datetime
 
 ;
 
+rate_with_window
+required_capability: ts_command_v0
+required_capability: time_series_window
+TS k8s
+| WHERE TRANGE("2024-05-10T00:05:00.000Z", "2024-05-10T00:10:00.000Z")
+| STATS rate_bytes_in=avg(rate(network.total_bytes_in, 5minute)) BY cluster, time_bucket = bucket(@timestamp,1minute)
+| SORT rate_bytes_in DESC, time_bucket, cluster | LIMIT 10;
+
+rate_bytes_in:double | cluster:keyword | time_bucket:datetime
+13.638384356589611   | qa              | 2024-05-10T00:09:00.000Z
+11.518816911894703   | qa              | 2024-05-10T00:08:00.000Z
+7.307225056633641    | staging         | 2024-05-10T00:09:00.000Z
+7.306364845938376    | qa              | 2024-05-10T00:07:00.000Z
+4.794300653594772    | qa              | 2024-05-10T00:06:00.000Z
+4.734547803617571    | staging         | 2024-05-10T00:08:00.000Z
+3.399375476372928    | prod            | 2024-05-10T00:09:00.000Z
+3.1054166666666667   | staging         | 2024-05-10T00:06:00.000Z
+2.5119241192411907   | qa              | 2024-05-10T00:05:00.000Z
+2.4278320456217806   | prod            | 2024-05-10T00:08:00.000Z
+;
+
 rate_of_double_no_grouping
 required_capability: ts_command_v0
 TS k8s
