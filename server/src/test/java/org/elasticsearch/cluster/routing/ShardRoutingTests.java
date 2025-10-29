@@ -51,7 +51,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
             TestShardRouting.buildRelocationFailureInfo(state),
             TestShardRouting.buildAllocationId(state),
             randomLongBetween(-1, 1024),
-            randomFrom(ShardRouting.Role.DEFAULT, (primary ? ShardRouting.Role.INDEX_ONLY : ShardRouting.Role.SEARCH_ONLY))
+            randomFrom(ShardRouting.Role.DEFAULT, (primary ? ShardRouting.Role.INDEX_ONLY : ShardRouting.Role.SEARCH_ONLY)),
+            randomBoolean() ? ShardRouting.NOT_UNDESIRED_TIMESTAMP : randomLong()
         );
     }
 
@@ -83,7 +84,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
             instance.relocationFailureInfo(),
             instance.allocationId(),
             instance.getExpectedShardSize(),
-            instance.role()
+            instance.role(),
+            instance.becameUndesiredTime()
         );
     }
 
@@ -115,7 +117,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                 );
             },
             instance.getExpectedShardSize(),
-            instance.role()
+            instance.role(),
+            instance.becameUndesiredTime()
         );
     }
 
@@ -131,7 +134,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
             instance.relocationFailureInfo(),
             instance.allocationId(),
             instance.getExpectedShardSize(),
-            instance.role()
+            instance.role(),
+            instance.becameUndesiredTime()
         );
     }
 
@@ -153,7 +157,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                     ShardRouting.Role.DEFAULT,
                     (instance.primary() ? ShardRouting.Role.INDEX_ONLY : ShardRouting.Role.SEARCH_ONLY)
                 )
-            )
+            ),
+            instance.becameUndesiredTime()
         );
     }
 
@@ -274,7 +279,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                         otherRouting.relocationFailureInfo(),
                         otherRouting.allocationId(),
                         otherRouting.getExpectedShardSize(),
-                        otherRouting.role()
+                        otherRouting.role(),
+                        otherRouting.becameUndesiredTime()
                     );
                     break;
                 case 1:
@@ -290,7 +296,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                         otherRouting.relocationFailureInfo(),
                         otherRouting.allocationId(),
                         otherRouting.getExpectedShardSize(),
-                        otherRouting.role()
+                        otherRouting.role(),
+                        otherRouting.becameUndesiredTime()
                     );
                     break;
                 case 2:
@@ -309,7 +316,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                             otherRouting.relocationFailureInfo(),
                             otherRouting.allocationId(),
                             otherRouting.getExpectedShardSize(),
-                            otherRouting.role()
+                            otherRouting.role(),
+                            otherRouting.becameUndesiredTime()
                         );
                     }
                     break;
@@ -329,7 +337,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                             otherRouting.relocationFailureInfo(),
                             otherRouting.allocationId(),
                             otherRouting.getExpectedShardSize(),
-                            otherRouting.role()
+                            otherRouting.role(),
+                            otherRouting.becameUndesiredTime()
                         );
                     }
                     break;
@@ -354,7 +363,8 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                             otherRouting.relocationFailureInfo(),
                             otherRouting.allocationId(),
                             otherRouting.getExpectedShardSize(),
-                            otherRouting.role()
+                            otherRouting.role(),
+                            otherRouting.becameUndesiredTime()
                         );
                     }
                     break;
@@ -366,7 +376,10 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                         otherRouting.currentNodeId(),
                         otherRouting.primary() == false,
                         otherRouting.state()
-                    ).withRelocatingNodeId(otherRouting.relocatingNodeId()).withUnassignedInfo(otherRouting.unassignedInfo()).build();
+                    ).withRelocatingNodeId(otherRouting.relocatingNodeId())
+                        .withUnassignedInfo(otherRouting.unassignedInfo())
+                        .withBecameUndesired(otherRouting.becameUndesiredTime())
+                        .build();
                     break;
                 case 6:
                     // change state
@@ -386,6 +399,7 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                                 )
                                 : null
                         )
+                        .withBecameUndesired(otherRouting.becameUndesiredTime())
                         .build();
                     break;
             }
@@ -404,6 +418,7 @@ public class ShardRoutingTests extends AbstractWireSerializingTestCase<ShardRout
                             ? new UnassignedInfo(UnassignedInfo.Reason.INDEX_CREATED, "test")
                             : new UnassignedInfo(UnassignedInfo.Reason.INDEX_CREATED, otherRouting.unassignedInfo().message() + "_1")
                     )
+                    .withBecameUndesired(otherRouting.becameUndesiredTime())
                     .build();
             }
 

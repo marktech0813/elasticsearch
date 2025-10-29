@@ -30,12 +30,12 @@ import org.elasticsearch.common.FrequencyCappedAction;
 import org.elasticsearch.common.Strings;
 import org.elasticsearch.common.settings.ClusterSettings;
 import org.elasticsearch.common.settings.Setting;
+import org.elasticsearch.common.time.TimeProvider;
 import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.core.Tuple;
 import org.elasticsearch.gateway.PriorityComparator;
 import org.elasticsearch.index.IndexVersions;
 import org.elasticsearch.index.shard.ShardId;
-import org.elasticsearch.threadpool.ThreadPool;
 
 import java.util.Comparator;
 import java.util.Iterator;
@@ -79,20 +79,42 @@ public class DesiredBalanceReconciler {
         Setting.Property.NodeScope
     );
 
-    private final FrequencyCappedAction undesiredAllocationLogInterval;
-    private double undesiredAllocationsLogThreshold;
+    /**
+     * Warning logs will be periodically written if we see a shard that's been in an undesired allocation for this long
+     */
+    public static final Setting<TimeValue> UNDESIRED_ALLOCATION_DURATION_LOG_THRESHOLD_SETTING = Setting.timeSetting(
+        "cluster.routing.allocation.desired_balance.undesired_duration_logging.threshold",
+        TimeValue.timeValueMinutes(5),
+        Setting.Property.Dynamic,
+        Setting.Property.NodeScope
+    );
+
+    private final TimeProvider timeProvider;
+    private final FrequencyCappedAction undesiredAllocationPercentageLogInterval;
+    private final FrequencyCappedAction undesiredAllocationDurationLogInterval;
+    private double undesiredAllocationsPercentageLoggingThreshold;
     private final NodeAllocationOrdering allocationOrdering = new NodeAllocationOrdering();
     private final NodeAllocationOrdering moveOrdering = new NodeAllocationOrdering();
+    private volatile TimeValue undesiredAllocationDurationLoggingThreshold;
 
-    public DesiredBalanceReconciler(ClusterSettings clusterSettings, ThreadPool threadPool) {
-        this.undesiredAllocationLogInterval = new FrequencyCappedAction(
-            threadPool.relativeTimeInMillisSupplier(),
+    public DesiredBalanceReconciler(ClusterSettings clusterSettings, TimeProvider timeProvider) {
+        this.timeProvider = timeProvider;
+        this.undesiredAllocationPercentageLogInterval = new FrequencyCappedAction(
+            timeProvider::relativeTimeInMillis,
             TimeValue.timeValueMinutes(5)
         );
-        clusterSettings.initializeAndWatch(UNDESIRED_ALLOCATIONS_LOG_INTERVAL_SETTING, this.undesiredAllocationLogInterval::setMinInterval);
+        this.undesiredAllocationDurationLogInterval = new FrequencyCappedAction(timeProvider::relativeTimeInMillis, TimeValue.ZERO);
+        clusterSettings.initializeAndWatch(UNDESIRED_ALLOCATIONS_LOG_INTERVAL_SETTING, value -> {
+            this.undesiredAllocationPercentageLogInterval.setMinInterval(value);
+            this.undesiredAllocationDurationLogInterval.setMinInterval(value);
+        });
         clusterSettings.initializeAndWatch(
             UNDESIRED_ALLOCATIONS_LOG_THRESHOLD_SETTING,
-            value -> this.undesiredAllocationsLogThreshold = value
+            value -> this.undesiredAllocationsPercentageLoggingThreshold = value
+        );
+        clusterSettings.initializeAndWatch(
+            UNDESIRED_ALLOCATION_DURATION_LOG_THRESHOLD_SETTING,
+            value -> this.undesiredAllocationDurationLoggingThreshold = value
         );
     }
 
@@ -478,7 +500,7 @@ public class DesiredBalanceReconciler {
             // Iterate over all started shards and check if they can remain. In the presence of throttling shard movements,
             // the goal of this iteration order is to achieve a fairer movement of shards from the nodes that are offloading the shards.
             for (final var iterator = OrderedShardsIterator.createForNecessaryMoves(allocation, moveOrdering); iterator.hasNext();) {
-                final var shardRouting = iterator.next();
+                var shardRouting = iterator.next();
 
                 if (shardRouting.started() == false) {
                     // can only move started shards
@@ -493,8 +515,10 @@ public class DesiredBalanceReconciler {
 
                 if (assignment.nodeIds().contains(shardRouting.currentNodeId())) {
                     // shard is already on a desired node
+                    routingNodes.clearUndesired(shardRouting);
                     continue;
                 }
+                shardRouting = routingNodes.markAsUndesired(shardRouting, timeProvider.relativeTimeInMillis());
 
                 if (allocation.deciders().canAllocate(shardRouting, allocation).type() != Decision.Type.YES) {
                     // cannot allocate anywhere, no point in looking for a target node
@@ -536,8 +560,9 @@ public class DesiredBalanceReconciler {
             // Iterate over all started shards and try to move any which are on undesired nodes. In the presence of throttling shard
             // movements, the goal of this iteration order is to achieve a fairer movement of shards from the nodes that are offloading the
             // shards.
+            var earliestUndesiredTimestamp = Long.MAX_VALUE;
             for (final var iterator = OrderedShardsIterator.createForBalancing(allocation, moveOrdering); iterator.hasNext();) {
-                final var shardRouting = iterator.next();
+                var shardRouting = iterator.next();
 
                 totalAllocations++;
                 totalAllocationsByRole.addTo(shardRouting.role(), 1);
@@ -555,8 +580,12 @@ public class DesiredBalanceReconciler {
 
                 if (assignment.nodeIds().contains(shardRouting.currentNodeId())) {
                     // shard is already on a desired node
+                    routingNodes.clearUndesired(shardRouting);
                     continue;
                 }
+                shardRouting = routingNodes.markAsUndesired(shardRouting, timeProvider.relativeTimeInMillis());
+                assert shardRouting.becameUndesiredTime() != ShardRouting.NOT_UNDESIRED_TIMESTAMP;
+                earliestUndesiredTimestamp = Math.min(earliestUndesiredTimestamp, shardRouting.becameUndesiredTime());
 
                 if (allocation.metadata().nodeShutdowns().contains(shardRouting.currentNodeId()) == false) {
                     // shard is not on a shutting down node, nor is it on a desired node per the previous check.
@@ -600,6 +629,7 @@ public class DesiredBalanceReconciler {
                 }
             }
 
+            maybeLogUndesiredShardsWarning(earliestUndesiredTimestamp);
             maybeLogUndesiredAllocationsWarning(totalAllocations, undesiredAllocationsExcludingShuttingDownNodes, routingNodes.size());
             return new DesiredBalanceMetrics.AllocationStats(
                 unassignedShards,
@@ -616,18 +646,60 @@ public class DesiredBalanceReconciler {
             );
         }
 
+        /**
+         * If there are shards that have been in undesired allocations for longer than the configured
+         * threshold, log a warning
+         */
+        private void maybeLogUndesiredShardsWarning(long earliestUndesiredTimestamp) {
+            final long currentTimeMillis = timeProvider.relativeTimeInMillis();
+            if (earliestUndesiredTimestamp < currentTimeMillis
+                && currentTimeMillis - earliestUndesiredTimestamp > undesiredAllocationDurationLoggingThreshold.millis()) {
+                undesiredAllocationDurationLogInterval.maybeExecute(this::logDecisionsForUndesiredShardsOverThreshold);
+            }
+        }
+
+        private void logDecisionsForUndesiredShardsOverThreshold() {
+            final long currentTimeMillis = timeProvider.relativeTimeInMillis();
+            routingNodes.forEach(routingNode -> {
+                routingNode.forEach(shardRouting -> {
+                    if (shardRouting.isInUndesiredAllocation()) {
+                        final long undesiredDurationMs = currentTimeMillis - shardRouting.becameUndesiredTime();
+                        if (undesiredDurationMs > undesiredAllocationDurationLoggingThreshold.millis()) {
+                            logUndesiredShardDetails(shardRouting, TimeValue.timeValueMillis(undesiredDurationMs));
+                        }
+                    }
+                });
+            });
+        }
+
+        private void logUndesiredShardDetails(ShardRouting shardRouting, TimeValue undesiredDuration) {
+            final RoutingAllocation.DebugMode originalDebugMode = allocation.getDebugMode();
+            allocation.setDebugMode(RoutingAllocation.DebugMode.EXCLUDE_YES_DECISIONS);
+            try {
+                final var assignment = desiredBalance.getAssignment(shardRouting.shardId());
+                logger.warn("Shard {} has been in an undesired allocation for {}", shardRouting.shardId(), undesiredDuration);
+                for (final var nodeId : assignment.nodeIds()) {
+                    final var decision = allocation.deciders().canAllocate(shardRouting, routingNodes.node(nodeId), allocation);
+                    logger.warn("Shard {} cannot be allocated on node [{}]: {}", shardRouting.shardId(), nodeId, decision);
+                }
+            } finally {
+                allocation.setDebugMode(originalDebugMode);
+            }
+        }
+
         private void maybeLogUndesiredAllocationsWarning(int totalAllocations, int undesiredAllocations, int nodeCount) {
             // more shards than cluster can relocate with one reroute
             final boolean nonEmptyRelocationBacklog = undesiredAllocations > 2L * nodeCount;
-            final boolean warningThresholdReached = undesiredAllocations > undesiredAllocationsLogThreshold * totalAllocations;
+            final boolean warningThresholdReached = undesiredAllocations > undesiredAllocationsPercentageLoggingThreshold
+                * totalAllocations;
             if (totalAllocations > 0 && nonEmptyRelocationBacklog && warningThresholdReached) {
-                undesiredAllocationLogInterval.maybeExecute(
+                undesiredAllocationPercentageLogInterval.maybeExecute(
                     () -> logger.warn(
                         "[{}] of assigned shards ({}/{}) are not on their desired nodes, which exceeds the warn threshold of [{}]",
                         Strings.format1Decimals(100.0 * undesiredAllocations / totalAllocations, "%"),
                         undesiredAllocations,
                         totalAllocations,
-                        Strings.format1Decimals(100.0 * undesiredAllocationsLogThreshold, "%")
+                        Strings.format1Decimals(100.0 * undesiredAllocationsPercentageLoggingThreshold, "%")
                     )
                 );
             }
