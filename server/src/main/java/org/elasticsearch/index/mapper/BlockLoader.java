@@ -511,6 +511,8 @@ public interface BlockLoader {
         SortedSetOrdinalsBuilder sortedSetOrdinalsBuilder(SortedSetDocValues ordinals, int count);
 
         AggregateMetricDoubleBuilder aggregateMetricDoubleBuilder(int count);
+
+        LongRangeBuilder dateRangeBuilder(int count);
     }
 
     /**
@@ -642,5 +644,11 @@ public interface BlockLoader {
         DoubleBuilder sum();
 
         IntBuilder count();
+    }
+
+    interface LongRangeBuilder extends Builder {
+        LongBuilder from();
+
+        LongBuilder to();
     }
 }

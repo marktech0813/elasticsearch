@@ -30,9 +30,10 @@ public class PreAnalyzer {
         List<Enrich> enriches,
         List<IndexPattern> lookupIndices,
         boolean useAggregateMetricDoubleWhenNotSupported,
-        boolean useDenseVectorWhenNotSupported
+        boolean useDenseVectorWhenNotSupported,
+        boolean useDateRangeWhenNotSupported
     ) {
-        public static final PreAnalysis EMPTY = new PreAnalysis(Map.of(), List.of(), List.of(), false, false);
+        public static final PreAnalysis EMPTY = new PreAnalysis(Map.of(), List.of(), List.of(), false, false, false);
     }
 
     public PreAnalysis preAnalyze(LogicalPlan plan) {
@@ -77,6 +78,7 @@ public class PreAnalyzer {
          */
         Holder<Boolean> useAggregateMetricDoubleWhenNotSupported = new Holder<>(false);
         Holder<Boolean> useDenseVectorWhenNotSupported = new Holder<>(false);
+        Holder<Boolean> useDateRangeWhenNotSupported = new Holder<>(false);
         indexes.forEach((ip, mode) -> {
             if (mode == IndexMode.TIME_SERIES) {
                 useAggregateMetricDoubleWhenNotSupported.set(true);
@@ -98,6 +100,11 @@ public class PreAnalyzer {
             }
         }));
 
+        // ATM we don't support any functions for DATE_RANGE.
+        if (plan.expressions().isEmpty()) {
+            useDateRangeWhenNotSupported.set(true);
+        }
+
         // mark plan as preAnalyzed (if it were marked, there would be no analysis)
         plan.forEachUp(LogicalPlan::setPreAnalyzed);
 
@@ -106,7 +113,8 @@ public class PreAnalyzer {
             unresolvedEnriches,
             lookupIndices,
             useAggregateMetricDoubleWhenNotSupported.get(),
-            useDenseVectorWhenNotSupported.get()
+            useDenseVectorWhenNotSupported.get(),
+            useDateRangeWhenNotSupported.get()
         );
     }
 }
