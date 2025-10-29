@@ -7,8 +7,6 @@
 
 package org.elasticsearch.xpack.inference.services.amazonbedrock.client;
 
-import org.elasticsearch.xpack.inference.common.DelegatingProcessor;
-
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDeltaEvent;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockStart;
@@ -42,7 +40,8 @@ import static org.elasticsearch.xpack.inference.InferencePlugin.UTILITY_THREAD_P
 
 @SuppressWarnings("checkstyle:LineLength")
 class AmazonBedrockUnifiedStreamingChatProcessor
-    implements Flow.Processor<ConverseStreamOutput, StreamingUnifiedChatCompletionResults.Results> {
+    implements
+        Flow.Processor<ConverseStreamOutput, StreamingUnifiedChatCompletionResults.Results> {
     private static final Logger logger = LogManager.getLogger(AmazonBedrockStreamingChatProcessor.class);
 
     private final AtomicReference<Throwable> error = new AtomicReference<>(null);
@@ -87,16 +86,12 @@ class AmazonBedrockUnifiedStreamingChatProcessor
 
         var eventType = item.sdkEventType();
         switch (eventType) {
-            case ConverseStreamOutput.EventType.MESSAGE_START ->
-                item.accept(
-                    ConverseStreamResponseHandler.Visitor.builder().onMessageStart(event -> handleMessageStart(event, chunks)).build()
-                );
-            case ConverseStreamOutput.EventType.CONTENT_BLOCK_START ->
-                item.accept(
-                    ConverseStreamResponseHandler.Visitor.builder()
-                        .onContentBlockStart(event -> handleContentBlockStart(event, chunks))
-                        .build()
-                );
+            case ConverseStreamOutput.EventType.MESSAGE_START -> item.accept(
+                ConverseStreamResponseHandler.Visitor.builder().onMessageStart(event -> handleMessageStart(event, chunks)).build()
+            );
+            case ConverseStreamOutput.EventType.CONTENT_BLOCK_START -> item.accept(
+                ConverseStreamResponseHandler.Visitor.builder().onContentBlockStart(event -> handleContentBlockStart(event, chunks)).build()
+            );
             case ConverseStreamOutput.EventType.CONTENT_BLOCK_DELTA -> {
                 demand.set(0); // reset demand before we fork to another thread
                 item.accept(
@@ -105,14 +100,15 @@ class AmazonBedrockUnifiedStreamingChatProcessor
                         .build()
                 );
             }
-            case ConverseStreamOutput.EventType.CONTENT_BLOCK_STOP ->
-                item.accept(ConverseStreamResponseHandler.Visitor.builder().onContentBlockStop(event -> handleContentBlockStop(event, chunks)).build());
-            case ConverseStreamOutput.EventType.MESSAGE_STOP ->
-                item.accept(
-                    ConverseStreamResponseHandler.Visitor.builder().onMessageStop(event -> handleMessageStop(event, chunks)).build()
-                );
-            case ConverseStreamOutput.EventType.METADATA ->
-                item.accept(ConverseStreamResponseHandler.Visitor.builder().onMetadata(event -> handleMetadata(event, chunks)).build());
+            case ConverseStreamOutput.EventType.CONTENT_BLOCK_STOP -> item.accept(
+                ConverseStreamResponseHandler.Visitor.builder().onContentBlockStop(event -> handleContentBlockStop(event, chunks)).build()
+            );
+            case ConverseStreamOutput.EventType.MESSAGE_STOP -> item.accept(
+                ConverseStreamResponseHandler.Visitor.builder().onMessageStop(event -> handleMessageStop(event, chunks)).build()
+            );
+            case ConverseStreamOutput.EventType.METADATA -> item.accept(
+                ConverseStreamResponseHandler.Visitor.builder().onMetadata(event -> handleMetadata(event, chunks)).build()
+            );
 
             default -> logger.debug("Unknown event type [{}] for line [{}].", eventType, item);
         }
@@ -496,15 +492,13 @@ class AmazonBedrockUnifiedStreamingChatProcessor
         return Stream.of(chunk);
     }
 
-
     /**
      * processes usage statistics
      * Parse a ContentBlockStopEvent into a ChatCompletionChunk stream
      * @param event the event data
      * @return a stream of ChatCompletionChunk
      */
-    public static Stream<StreamingUnifiedChatCompletionResults.ChatCompletionChunk> handleContentBlockStop(
-        ContentBlockStopEvent event) {
+    public static Stream<StreamingUnifiedChatCompletionResults.ChatCompletionChunk> handleContentBlockStop(ContentBlockStopEvent event) {
         var choice = new StreamingUnifiedChatCompletionResults.ChatCompletionChunk.Choice(null, null, event.contentBlockIndex());
         var chunk = new StreamingUnifiedChatCompletionResults.ChatCompletionChunk(null, List.of(choice), null, null, null);
         return Stream.of(chunk);
