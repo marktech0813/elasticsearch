@@ -123,6 +123,7 @@ public class TransportClusterAllocationExplainAction extends TransportMasterNode
             request.useAnyUnassignedShard() == false,
             allocationService
         );
+
         listener.onResponse(new ClusterAllocationExplainResponse(cae));
     }
 

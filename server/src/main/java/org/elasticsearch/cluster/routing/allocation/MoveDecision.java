@@ -161,7 +161,12 @@ public final class MoveDecision extends AbstractAllocationDecision {
      */
     public boolean canRemain() {
         checkDecisionState();
-        return canRemainDecision.type() == Type.YES;
+        return canRemainDecision.type() == Type.YES; // TODO DIANNA NOMERGE: NOT_PREFERRED should return true for canRemain()?
+    }
+
+    public boolean canRemainNotPreferred() {
+        checkDecisionState();
+        return canRemainDecision.type() == Type.NOT_PREFERRED;
     }
 
     /**
@@ -245,12 +250,15 @@ public final class MoveDecision extends AbstractAllocationDecision {
                 }
             };
         } else {
-            // it was a decision to force move the shard
+            // it was a decision by an allocation decider to move the shard
             assert canRemain() == false;
             return switch (canMoveDecision) {
-                case YES -> Explanations.Move.YES;
-                case THROTTLED -> Explanations.Move.THROTTLED;
-                case NO -> Explanations.Move.NO;
+                case YES -> canRemainNotPreferred() ? Explanations.Move.NOT_PREFERRED_TO_YES : Explanations.Move.YES;
+                case NOT_PREFERRED -> canRemainNotPreferred()
+                    ? Explanations.Move.NOT_PREFERRED_TO_NOT_PREFERRED
+                    : Explanations.Move.NOT_PREFERRED;
+                case THROTTLED -> canRemainNotPreferred() ? Explanations.Move.NOT_PREFERRED_TO_THROTTLED : Explanations.Move.THROTTLED;
+                case NO -> canRemainNotPreferred() ? Explanations.Move.NOT_PREFERRED_TO_NO : Explanations.Move.NO;
                 case WORSE_BALANCE, AWAITING_INFO, ALLOCATION_DELAYED, NO_VALID_SHARD_COPY, NO_ATTEMPT -> {
                     assert false : canMoveDecision;
                     yield canMoveDecision.toString();

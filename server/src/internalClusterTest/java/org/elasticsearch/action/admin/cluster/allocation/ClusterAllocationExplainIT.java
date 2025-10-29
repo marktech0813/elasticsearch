@@ -66,6 +66,8 @@ import static org.hamcrest.Matchers.startsWith;
 @ESIntegTestCase.ClusterScope(scope = ESIntegTestCase.Scope.TEST, numDataNodes = 0)
 public final class ClusterAllocationExplainIT extends ESIntegTestCase {
 
+    // TODO (DIANNA) NOMERGE: can I test with a fake AllocationDecider NOT_PREFERRED behavior?
+
     public void testUnassignedPrimaryWithExistingIndex() throws Exception {
         logger.info("--> starting 2 nodes");
         internalCluster().startNodes(2);
