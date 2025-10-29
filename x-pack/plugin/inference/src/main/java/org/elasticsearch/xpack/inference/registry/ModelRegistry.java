@@ -73,6 +73,7 @@ import org.elasticsearch.xpack.core.inference.action.DeleteInferenceEndpointActi
 import org.elasticsearch.xpack.core.inference.action.GetInferenceModelAction;
 import org.elasticsearch.xpack.core.inference.action.PutInferenceModelAction;
 import org.elasticsearch.xpack.core.inference.action.UpdateInferenceModelAction;
+import org.elasticsearch.xpack.core.inference.results.ModelStoreResponse;
 import org.elasticsearch.xpack.inference.InferenceIndex;
 import org.elasticsearch.xpack.inference.InferenceSecretsIndex;
 import org.elasticsearch.xpack.inference.services.ServiceUtils;
@@ -87,6 +88,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -147,10 +149,12 @@ public class ModelRegistry implements ClusterStateListener {
     private final MasterServiceTaskQueue<MetadataTask> metadataTaskQueue;
     private final AtomicBoolean upgradeMetadataInProgress = new AtomicBoolean(false);
     private final Set<String> preventDeletionLock = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final ClusterService clusterService;
 
     private volatile Metadata lastMetadata;
 
     public ModelRegistry(ClusterService clusterService, Client client) {
+        this.clusterService = Objects.requireNonNull(clusterService);
         this.client = new OriginSettingClient(client, ClientHelper.INFERENCE_ORIGIN);
         this.defaultConfigIds = new ConcurrentHashMap<>();
         var executor = new SimpleBatchedAckListenerTaskExecutor<MetadataTask>() {
@@ -241,6 +245,19 @@ public class ModelRegistry implements ClusterStateListener {
             throw new ResourceNotFoundException(inferenceEntityId + " does not exist in this cluster.");
         }
         return existing;
+    }
+
+    public Set<String> getInferenceIds() {
+        synchronized (this) {
+            if (lastMetadata == null) {
+                throw new IllegalStateException("initial cluster state not set yet");
+            }
+        }
+        var project = lastMetadata.getProject(ProjectId.DEFAULT);
+        var state = ModelRegistryMetadata.fromState(project);
+        var ids = new HashSet<>(state.getInferenceIds());
+        ids.addAll(Set.copyOf(defaultConfigIds.keySet()));
+        return ids;
     }
 
     /**
@@ -691,12 +708,6 @@ public class ModelRegistry implements ClusterStateListener {
         }), timeout);
     }
 
-    public record ModelStoreResponse(String inferenceId, RestStatus status, @Nullable Exception failureCause) {
-        public boolean failed() {
-            return failureCause != null;
-        }
-    }
-
     public void storeModels(List<Model> models, ActionListener<List<ModelStoreResponse>> listener, TimeValue timeout) {
         storeModels(models, true, listener, timeout);
     }
@@ -939,6 +950,16 @@ public class ModelRegistry implements ClusterStateListener {
         } catch (Exception exc) {
             storeListener.onFailure(exc);
         }
+    }
+
+    public boolean isReady() {
+        synchronized (this) {
+            if (lastMetadata == null) {
+                return false;
+            }
+        }
+
+        return clusterService.state().blocks().hasGlobalBlock(GatewayService.STATE_NOT_RECOVERED_BLOCK) == false;
     }
 
     public synchronized void removeDefaultConfigs(Set<String> inferenceEntityIds, ActionListener<Boolean> listener) {
