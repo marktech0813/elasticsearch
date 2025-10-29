@@ -1619,6 +1619,11 @@ public class EsqlCapabilities {
          */
         FIX_REPLACE_ALIASING_EVAL_WITH_PROJECT_SHADOWING,
 
+        /**
+         * Support grouping window in time-series for example: rate(counter, "1m") or avg_over_time(field, "5m")
+         */
+        TIME_SERIES_WINDOW,
+
         // Last capability should still have a comma for fewer merge conflicts when adding new ones :)
         // This comment prevents the semicolon from being on the previous capability when Spotless formats the file.
         ;

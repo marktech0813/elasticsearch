@@ -5,3 +5,6 @@
 `number`
 :   Expression that outputs values to average.
 
+`window`
+:   
+
